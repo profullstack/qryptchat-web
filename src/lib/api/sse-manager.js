@@ -7,6 +7,9 @@
  * SSE Connection Manager
  * Handles SSE connections, user presence, and message broadcasting
  */
+/** How often every open stream gets a `: keep-alive` comment line. */
+export const SSE_KEEPALIVE_MS = 15_000;
+
 export class SSEManager {
 	constructor() {
 		// Map of user_id -> Set of SSE response objects
@@ -30,6 +33,12 @@ export class SSEManager {
 		}
 		this.userConnections.get(userId).add(response);
 		this.connectionUsers.set(response, userId);
+		// Ping every open stream so idle proxies keep it and clients can tell a
+		// quiet stream from a dead one. Nothing called startKeepAlive before.
+		if (!this.keepAliveInterval) {
+			this.startKeepAlive(SSE_KEEPALIVE_MS);
+			this.keepAliveInterval.unref?.();
+		}
 
 		console.log(`📡 [SSE] User ${userId} connected. Total connections: ${this.userConnections.get(userId).size}`);
 	}
@@ -198,13 +207,11 @@ export class SSEManager {
 	 */
 	sendKeepAlive() {
 		const keepAliveData = `: keep-alive ${Date.now()}\n\n`;
-		let sentCount = 0;
 		const deadConnections = [];
 
 		for (const [response, userId] of this.connectionUsers.entries()) {
 			try {
 				response.write(keepAliveData);
-				sentCount++;
 			} catch (error) {
 				console.error(`📡 [SSE] Keep-alive failed for user ${userId}:`, error.message);
 				deadConnections.push(response);
@@ -214,10 +221,6 @@ export class SSEManager {
 		// Clean up dead connections
 		for (const deadConn of deadConnections) {
 			this.removeConnection(deadConn);
-		}
-
-		if (sentCount > 0) {
-			console.log(`💓 [SSE] Keep-alive sent to ${sentCount} connections`);
 		}
 	}
 

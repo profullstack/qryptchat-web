@@ -204,7 +204,19 @@ export class QcClient {
 			reactions: m.reactions.map(({ emoji, count, mine, names }) => ({ emoji, count, mine, names })),
 			...(m.replyTo ? { replyTo: m.replyTo } : {}),
 		}));
-		return { messages: out, hasMore };
+		return { messages: out, hasMore, latestId: messages.at(-1)?.id ?? null };
+	}
+
+	/**
+	 * Id of the newest message in a chat, or null. One row, nothing decrypted:
+	 * cheap enough for the TUI to poll the open chat.
+	 */
+	async latestMessageId(conversationId) {
+		const { messages = [] } = await this.request('/api/messages/load', {
+			method: 'POST',
+			body: { conversationId, limit: 1 },
+		});
+		return messages.at(-1)?.id ?? null;
 	}
 
 	/** People on qrypt.chat matching a username, name or unique id (best first, never you). */
@@ -299,9 +311,17 @@ export class QcClient {
 			onStatus('connecting');
 			try {
 				const used = await this.token();
+				// One controller per connection: the stall watchdog aborts it
+				// without ending the whole events() loop.
+				const conn = new AbortController();
+				const stop = () => conn.abort();
+				signal?.addEventListener('abort', stop, { once: true });
 				const res = await this.fetch(`${this.base}/api/events`, {
 					headers: { Authorization: `Bearer ${used}`, Accept: 'text/event-stream' },
-					signal,
+					signal: conn.signal,
+				}).catch((err) => {
+					signal?.removeEventListener('abort', stop);
+					throw err;
 				});
 				if (res.status === 401) {
 					// One refresh per rejection. If a fresh token is refused too, stop:
@@ -319,7 +339,11 @@ export class QcClient {
 				onStatus('live');
 				delay = 1000;
 				reauthed = false;
-				await readSse(res.body, onEvent);
+				try {
+					await readSse(res.body, onEvent, { stallMs: SSE_STALL_MS, onStall: () => conn.abort() });
+				} finally {
+					signal?.removeEventListener('abort', stop);
+				}
 			} catch (err) {
 				if (signal?.aborted) break;
 				if (err instanceof QcError && err.status === 401) throw err;
@@ -332,32 +356,60 @@ export class QcClient {
 	}
 }
 
-/** Parse `event: X\ndata: {...}\n\n` frames from a byte stream. */
-export async function readSse(body, onEvent) {
+/**
+ * A stream silent this long is treated as dead. The server pings every 15 s,
+ * so a healthy stream never goes this quiet; a dropped one (laptop sleep, NAT
+ * timeout, proxy restart) can stay "open" forever without this.
+ */
+export const SSE_STALL_MS = 75_000;
+
+/**
+ * Parse `event: X\ndata: {...}\n\n` frames from a byte stream. With stallMs,
+ * onStall() runs if no bytes at all (pings included) arrive for that long.
+ */
+export async function readSse(body, onEvent, { stallMs = 0, onStall = () => {} } = {}) {
 	const decoder = new TextDecoder();
 	let buffer = '';
-	for await (const chunk of body) {
-		buffer += decoder.decode(chunk, { stream: true });
-		let at;
-		while ((at = buffer.indexOf('\n\n')) !== -1) {
-			const frame = buffer.slice(0, at);
-			buffer = buffer.slice(at + 2);
-			let type = 'message';
-			const data = [];
-			for (const line of frame.split('\n')) {
-				if (line.startsWith('event:')) type = line.slice(6).trim();
-				else if (line.startsWith('data:')) data.push(line.slice(5).trimStart());
-			}
-			if (!data.length) continue;
-			let parsed;
-			try {
-				parsed = JSON.parse(data.join('\n'));
-			} catch {
-				parsed = data.join('\n');
-			}
-			onEvent({ type, data: parsed?.payload ?? parsed?.data ?? parsed });
+	let timer = null;
+	const arm = () => {
+		if (!stallMs) return;
+		clearTimeout(timer);
+		timer = setTimeout(onStall, stallMs);
+		timer.unref?.();
+	};
+	arm();
+	try {
+		for await (const chunk of body) {
+			arm();
+			buffer = parseFrames(buffer + decoder.decode(chunk, { stream: true }), onEvent);
 		}
+	} finally {
+		clearTimeout(timer);
 	}
+}
+
+/** Emit every complete frame in buffer; return what is left over. */
+function parseFrames(buffer, onEvent) {
+	let at;
+	while ((at = buffer.indexOf('\n\n')) !== -1) {
+		const frame = buffer.slice(0, at);
+		buffer = buffer.slice(at + 2);
+		let type = 'message';
+		const data = [];
+		for (const line of frame.split('\n')) {
+			if (line.startsWith('event:')) type = line.slice(6).trim();
+			else if (line.startsWith('data:')) data.push(line.slice(5).trimStart());
+		}
+		if (!data.length) continue;
+		let parsed;
+		try {
+			parsed = JSON.parse(data.join('\n'));
+		} catch {
+			parsed = data.join('\n');
+		}
+		onEvent({ type, data: parsed?.payload ?? parsed?.data ?? parsed });
+	}
+	return buffer;
 }
 
 /** How long a 429 says to wait: Retry-After seconds, else 2s, 4s, 8s ... */
