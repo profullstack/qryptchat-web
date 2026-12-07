@@ -90,6 +90,23 @@ export const listed = (state) => state.conversations.filter((c) => !!c.is_archiv
 /** How often the chat list is reloaded, so it never goes stale if the live stream drops. */
 export const CHAT_LIST_REFRESH_MS = 15_000;
 
+/**
+ * The open chat is checked this often for a new newest message, so it updates
+ * even when the live events stream is down or silently dropped.
+ */
+export const OPEN_CHAT_POLL_MS = 5_000;
+
+/**
+ * Whether the open chat needs a reload: its newest message id changed since
+ * the last check. The first check for a chat only records the id.
+ */
+export function openChatChanged(seen, chatId, latestId) {
+	const had = seen.has(chatId);
+	const before = seen.get(chatId);
+	seen.set(chatId, latestId);
+	return had && latestId !== before;
+}
+
 /** Chats that are new or have newer activity in `next` than in `prev` (by updated_at). */
 export function chatsWithNews(prev, next) {
 	const seen = new Map(prev.map((c) => [c.id, c.updated_at ?? '']));
@@ -351,9 +368,17 @@ export async function runTui(client, { initialChat } = {}) {
 	// A stray console line would tear the screen; the crypto is already muted.
 	for (const m of ['log', 'info', 'warn', 'error', 'debug']) console[m] = () => {};
 
+	/** When each chat's messages were last loaded, so the poll skips a chat just refreshed. */
+	const loadedAt = new Map();
+	const freshAt = (id) => loadedAt.get(id) || 0;
+	/** Newest raw message id per chat, from the last load or poll. */
+	const latestSeen = new Map();
+
 	async function loadMessages(id) {
 		try {
-			const { messages } = await client.messages(id, { limit: 100 });
+			loadedAt.set(id, Date.now());
+			const { messages, latestId } = await client.messages(id, { limit: 100 });
+			latestSeen.set(id, latestId);
 			// Local /names and /list answers stay put between reloads.
 			const local = (state.messages[id] || []).filter((m) => m.local);
 			state.messages[id] = local.length ? [...messages, ...local].sort((a, b) => String(a.at).localeCompare(String(b.at))) : messages;
@@ -616,8 +641,27 @@ export async function runTui(client, { initialChat } = {}) {
 	});
 	const listTimer = setInterval(() => loadConversations({ periodic: true }), CHAT_LIST_REFRESH_MS);
 	listTimer.unref?.();
+
+	// Poll the open chat: the events stream is the fast path, this is the one
+	// that never misses. Quiet on errors (a 429 or a blip just waits a turn).
+	let polling = false;
+	const pollTimer = setInterval(async () => {
+		const id = state.activeId;
+		if (!id || polling || Date.now() - freshAt(id) < OPEN_CHAT_POLL_MS) return;
+		polling = true;
+		try {
+			if (openChatChanged(latestSeen, id, await client.latestMessageId(id)) && id === state.activeId) await loadMessages(id);
+		} catch {
+			// next tick
+		} finally {
+			polling = false;
+		}
+	}, OPEN_CHAT_POLL_MS);
+	pollTimer.unref?.();
+
 	app.on('exit', () => {
 		clearInterval(listTimer);
+		clearInterval(pollTimer);
 		state.images?.clear();
 		abort.abort();
 	});
@@ -680,5 +724,6 @@ export async function runTui(client, { initialChat } = {}) {
 
 	await app.start();
 	clearInterval(listTimer);
+	clearInterval(pollTimer);
 	abort.abort();
 }
