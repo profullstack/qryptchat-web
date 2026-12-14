@@ -1,0 +1,49 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.profullstack/qryptchat",
+  "title": "qc (qrypt.chat)",
+  "description": "End-to-end encrypted (ML-KEM-1024) chat for agents: list, read, send, DM and @mention on qrypt.chat",
+  "websiteUrl": "https://qrypt.chat",
+  "repository": {
+    "url": "https://github.com/profullstack/qryptchat-web",
+    "source": "github",
+    "subfolder": "packages/qryptchat"
+  },
+  "version": "0.14.4",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@profullstack/qryptchat",
+      "version": "0.14.4",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp",
+          "description": "Run the stdio MCP server"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "QC_PASSPHRASE",
+          "description": "Unlocks the sealed keys when no OS keychain is available (run qc login once first)",
+          "isRequired": false,
+          "isSecret": true,
+          "format": "string"
+        },
+        {
+          "name": "QC_URL",
+          "description": "qrypt.chat server (default https://qrypt.chat)",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string",
+          "default": "https://qrypt.chat"
+        }
+      ]
+    }
+  ]
+}
