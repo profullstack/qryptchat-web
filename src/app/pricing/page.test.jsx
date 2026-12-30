@@ -3,7 +3,8 @@ import { renderToString } from 'react-dom/server';
 import { render, screen } from '@testing-library/react';
 import { ALLOWED_COUNTRIES, FREE_SECONDS_PER_DAY, INTL_MAX_MICROS_PER_MINUTE, TOPUP_DOLLARS, US_CA_MICROS_PER_MINUTE } from '@/lib/phone/rules.js';
 import { createTopup } from '@/lib/server/phone-credit.js';
-import PricingPage, { TOPUP_PATH, cents, dynamic } from './page.jsx';
+import { TOPUP_PATH, cents } from '@/lib/phone/pricing.js';
+import PricingPage, * as pageModule from './page.jsx';
 
 vi.mock('@/lib/blog/posts', () => ({ loadAllPosts: async () => [] }));
 // Signed out: the navbar's auth store has no user (the real store needs a Supabase client).
@@ -32,7 +33,11 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe('/pricing', () => {
 	it('is rendered per request, so the switches are read from the running server', () => {
-		expect(dynamic).toBe('force-dynamic');
+		expect(pageModule.dynamic).toBe('force-dynamic');
+	});
+
+	it('the page module exports only what a Next.js page may export', () => {
+		expect(Object.keys(pageModule).sort()).toEqual(['default', 'dynamic', 'metadata']);
 	});
 
 	it('shows what is free, the call rates and every top-up, in the HTML', () => {
