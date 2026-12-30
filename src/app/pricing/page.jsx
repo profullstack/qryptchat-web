@@ -7,6 +7,7 @@ import {
   US_CA_MICROS_PER_MINUTE,
   countryName,
 } from '@/lib/phone/rules.js';
+import { TOPUP_PATH, cents } from '@/lib/phone/pricing.js';
 import { coinpayConfigured } from '@/lib/server/phone-credit.js';
 import { phoneConfigured } from '@/lib/server/telnyx-voice.js';
 
@@ -22,12 +23,6 @@ export const metadata = {
   alternates: { canonical: '/pricing' },
   openGraph: { url: '/pricing', title: 'QryptChat Pricing' },
 };
-
-/** Where phone credit is bought: the Phone page starts the CoinPay checkout. */
-export const TOPUP_PATH = '/phone';
-
-/** Micro-dollars as cents: 10000 -> "1¢", 204000 -> "20.4¢". */
-export const cents = (micros) => `${Number((micros / 10_000).toFixed(2))}¢`;
 
 const containerStyle = { padding: '4rem 0', maxWidth: '760px' };
 const h2Style = { fontSize: '1.5rem', fontWeight: 700, margin: '2.5rem 0 0.75rem' };
