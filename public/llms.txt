@@ -10,6 +10,7 @@ QryptChat uses NIST-approved post-quantum algorithms (ML-KEM-1024 / CRYSTALS-Kyb
 - [About](https://qrypt.chat/about) — Mission, team, and differentiators
 - [Security](https://qrypt.chat/security) — Encryption algorithms, zero-knowledge architecture, audit status
 - [FAQ](https://qrypt.chat/faq) — Common questions about pricing, platforms, and post-quantum encryption
+- [Pricing](https://qrypt.chat/pricing): what is free, phone call rates and phone credit top-ups
 - [Pricing & Premium](https://qrypt.chat/premium) — Free vs. Premium tiers (free and open source)
 - [Encryption Test](https://qrypt.chat/encryption-test) — Live ML-KEM-1024 demo in the browser
 - [Contact](https://qrypt.chat/contact) — Support, security, and business contact emails

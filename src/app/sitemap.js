@@ -12,6 +12,7 @@ export default async function sitemap() {
     { url: `${BASE}/faq`, priority: 0.8, changeFrequency: 'monthly', lastModified },
     { url: `${BASE}/encryption-test`, priority: 0.6, changeFrequency: 'monthly', lastModified },
     { url: `${BASE}/plugins`, priority: 0.7, changeFrequency: 'weekly', lastModified },
+    { url: `${BASE}/pricing`, priority: 0.8, changeFrequency: 'monthly', lastModified },
     { url: `${BASE}/premium`, priority: 0.8, changeFrequency: 'monthly', lastModified },
     { url: `${BASE}/contact`, priority: 0.6, changeFrequency: 'monthly', lastModified },
     { url: `${BASE}/privacy`, priority: 0.5, changeFrequency: 'monthly', lastModified },

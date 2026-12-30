@@ -158,6 +158,7 @@ export default function RootLayout({ children }) {
             security: '/security',
             encryption: '/encryption-test',
             premium: '/premium',
+            pricing: '/pricing',
             faq: '/faq',
           })}
         />
@@ -171,6 +172,7 @@ export default function RootLayout({ children }) {
                 { label: 'Security', href: '/security' },
                 { label: 'About', href: '/about' },
                 { label: 'Blog', href: '/blog' },
+                { label: 'Pricing', href: '/pricing' },
                 { label: 'FAQ', href: '/faq' },
                 { label: 'Contact', href: '/contact' },
                 { label: 'Warrant Canary', href: '/warrant-canary' },
