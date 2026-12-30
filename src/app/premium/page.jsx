@@ -42,6 +42,11 @@ export default function PremiumPage() {
       </table>
 
       <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.95rem' }}>
+        Calls to ordinary phone numbers use prepaid credit. The rates and top-ups are on the{' '}
+        <a href="/pricing">Pricing</a> page.
+      </p>
+
+      <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.95rem' }}>
         Want early access or have a use case in mind? <a href="/contact">Contact us</a>.
       </p>
     </div>
